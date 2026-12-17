@@ -117,15 +117,15 @@ def _channel_detail_content(ch: dict):
     markup = InlineKeyboardMarkup(
         [
             [
-                InlineKeyboardButton("Auto Caption", callback_data=f"ch_info:{cid}"),
+                InlineKeyboardButton("Auto Caption", callback_data=f"ch_info_auto:{cid}"),
                 InlineKeyboardButton("ON ✅" if auto_on else "OFF ❌", callback_data=f"ch_toggle_auto:{cid}"),
             ],
             [
-                InlineKeyboardButton("Caption Reversal", callback_data=f"ch_info:{cid}"),
+                InlineKeyboardButton("Caption Reversal", callback_data=f"ch_info_rev:{cid}"),
                 InlineKeyboardButton("Enabled ✅" if rev_on else "Disabled ❌", callback_data=f"ch_toggle_rev:{cid}"),
             ],
             [
-                InlineKeyboardButton("Media Details", callback_data=f"ch_info:{cid}"),
+                InlineKeyboardButton("Media Details", callback_data=f"ch_info_meta:{cid}"),
                 InlineKeyboardButton("Enabled ✅" if details_on else "Disabled ❌", callback_data=f"ch_toggle_meta:{cid}"),
             ],
             [
@@ -247,8 +247,16 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await query.answer("Aap is channel ke owner nahi hain.", show_alert=True)
         return
 
-    if action == "ch_info":
-        await query.answer("Right side ke button se On/Off toggle karein.", show_alert=False)
+    if action == "ch_info_auto":
+        await query.answer("Auto Caption: Right side button se ON/OFF toggle karein.", show_alert=False)
+        return
+
+    if action == "ch_info_rev":
+        await query.answer("Caption Reversal: Original caption ko upar rakhne ke liye toggle karein.", show_alert=False)
+        return
+
+    if action == "ch_info_meta":
+        await query.answer("Media Details: Auto file details (size, quality, duration) toggle karein.", show_alert=False)
         return
 
     if action == "ch_open":
