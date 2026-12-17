@@ -24,7 +24,7 @@ class Config(object):
     DB_URL = os.environ.get("DB_URL", "").strip()
 
     BOT_UPTIME = time.time()
-    START_PIC = os.environ.get("START_PIC", "").strip()
+    START_PIC = os.environ.get("START_PIC", "").strip() or "helper/banner.jpg"
     UPDATE_CHANNEL = os.environ.get("UPDATE_CHANNEL", "").strip()
     SUPPORT_GROUP = os.environ.get("SUPPORT_GROUP", "").strip()
 
@@ -40,48 +40,39 @@ class Config(object):
 
 
 class Txt(object):
-    START_TXT = """<b>HEY, {mention} 👋</b>
+    START_TXT = """<b><i>HEY, {mention}</i>
 
-<b>I'M AN ADVANCED AUTO CAPTION BOT — SUPER EASY TO USE!</b>
+<i>I'M AN ADVANCED AUTOCAPTION BOT - SUPER EASY TO USE!</i>
 
-➤ <b>ADD ME TO YOUR CHANNEL</b>
-➤ <b>MAKE ME AN ADMIN THERE</b> <i>(Edit Messages)</i>
-➤ <b>THEN USE /channels IN MY PM TO CONNECT A CHANNEL</b>
+➤ ADD ME TO YOUR CHANNEL
+➤ MAKE ME AN ADMIN THERE
+➤ THEN USE /channels IN MY PM TO CONNECT A CHANNEL
 
-<b>THAT'S IT! AUTOCAPTION WILL BE ENABLED FOR YOUR CHANNEL.</b>
+<i>THAT'S IT! AUTOCAPTION WILL BE ENABLED FOR YOUR CHANNEL.</i></b>
 
 <blockquote><b>NOTE:</b> Make sure I'm an Admin in your chat <b>BEFORE</b> and <b>AFTER</b> connecting a channel.</blockquote>"""
 
-    HELP_TXT = """<b><u>📖 AUTO CAPTION PLACEHOLDERS & GUIDE</u></b>
+    HELP_TXT = """<b><u>📖 Placeholders & Quick Guide</u></b>
 
-<b>Available Placeholders for Caption:</b>
-• <code>{file_name}</code> — Exact file name
-• <code>{clean_name}</code> — Clean name (without _ and .)
+<b>Available Placeholders:</b>
+• <code>{file_name}</code> — Exact file name (with Prefix & Suffix)
+• <code>{clean_name}</code> — Clean name without _ and .
 • <code>{file_size}</code> — File size (MB / GB)
 • <code>{duration}</code> — Video / Audio duration
 • <code>{quality}</code> — Auto-detected quality (720p, 1080p, 4K)
-• <code>{language}</code> — Auto-detected audio/language
-• <code>{year}</code> — Auto-detected release year
+• <code>{language}</code> — Auto-detected language (Hindi, Dual Audio, etc.)
+• <code>{year}</code> — Auto-detected year
 • <code>{caption}</code> — Original post caption
-• <code>{channel_name}</code> — Channel title
-
-<b>Channel Features:</b>
-• <b>Auto Caption:</b> Channel me har file ka caption auto-edit karta hai
-• <b>Caption Reversal:</b> Original caption ko top par rakh kar custom caption jodta hai
-• <b>Media Details:</b> Auto file info block / metadata enable-disable karta hai
-• <b>Button:</b> Har post ke niche clickable Inline URL buttons lagata hai
-• <b>Words:</b> Unwanted words/links remove ya replace karta hai
-• <b>Prefix / Suffix:</b> Caption ke start aur end me fixed text lagata hai
-• <b>Stickers:</b> Har file ke baad optional sticker send karta hai"""
+• <code>{channel_name}</code> — Channel title"""
 
     WORDS_TXT = """<b><u>📝 Text Settings Guide:</u></b>
 
 With these options, you can fully customize the message text. Here's what each button does:
 
-• <b>Remove Text:</b> Delete any word, @username, link, or line from the caption/file name.
-  <i>Example: Remove @OldChannel from captions.</i>
+➤ <b>Remove Text:</b> Delete any word or line from the original caption/text.
+  <i>➤ Example: Remove the word 'Telegram' from the message.</i>
 
-• <b>Replace Text:</b> Change specific words or phrases in the message.
-  <i>Example: Replace Telegram with WhatsApp.</i>
+➤ <b>Replace Text:</b> Change specific words or phrases in the message.
+  <i>➤ Example: Replace 'Telegram' with 'WhatsApp'.</i>
 
-Use these features to clean, edit, or enhance captions automatically!"""
+<i>Use these features to clean, edit, or enhance captions, descriptions, or messages easily.</i>"""

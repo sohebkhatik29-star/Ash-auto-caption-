@@ -1,4 +1,5 @@
 import html
+import os
 from pyrogram import Client, filters
 from pyrogram.enums import ChatMemberStatus, ChatType, ParseMode
 from pyrogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -12,6 +13,15 @@ USER_STATES = {}
 
 def _is_global_admin(user_id: int) -> bool:
     return bool(Config.ADMIN and user_id in Config.ADMIN)
+
+
+def _get_banner():
+    pic = Config.START_PIC
+    if pic and (pic.startswith("http://") or pic.startswith("https://") or os.path.exists(pic)):
+        return pic
+    if os.path.exists("helper/banner.jpg"):
+        return "helper/banner.jpg"
+    return None
 
 
 def _start_markup() -> InlineKeyboardMarkup:
@@ -31,6 +41,27 @@ def _start_markup() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
+async def _send_panel(target_message: Message, text: str, markup: InlineKeyboardMarkup = None):
+    banner = _get_banner()
+    if banner:
+        try:
+            await target_message.reply_photo(
+                photo=banner,
+                caption=text,
+                parse_mode=ParseMode.HTML,
+                reply_markup=markup,
+            )
+            return
+        except Exception:
+            pass
+    await target_message.reply_text(
+        text=text,
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
+        reply_markup=markup,
+    )
+
+
 async def _edit_or_send(message: Message, text: str, markup: InlineKeyboardMarkup = None):
     try:
         if message.photo:
@@ -47,26 +78,21 @@ async def _edit_or_send(message: Message, text: str, markup: InlineKeyboardMarku
                 reply_markup=markup,
             )
     except Exception:
-        await message.reply_text(
-            text=text,
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, text, markup)
 
 
 def _channels_panel_content(channels: list):
     text = (
         "<b>🔧 Channel Settings Panel</b>\n\n"
         f"• <b>Total Connected Channels:</b> <code>{len(channels)}</code>\n\n"
-        "Use the buttons below to edit or add your connected channels."
+        "<i>Use the buttons below to edit or add your connected channels.</i>"
     )
     rows = []
     for ch in channels:
         title = ch.get("title") or str(ch["_id"])
         rows.append([InlineKeyboardButton(title, callback_data=f"ch_open:{ch['_id']}")])
     rows.append([InlineKeyboardButton("➕ Add Channel ➕", callback_data="ch_add")])
-    rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data="panel_home")])
+    rows.append([InlineKeyboardButton("⬅️ BACK ➡️", callback_data="panel_home")])
     return text, InlineKeyboardMarkup(rows)
 
 
@@ -103,20 +129,20 @@ def _channel_detail_content(ch: dict):
                 InlineKeyboardButton("Enabled ✅" if details_on else "Disabled ❌", callback_data=f"ch_toggle_meta:{cid}"),
             ],
             [
-                InlineKeyboardButton("✏️ Caption", callback_data=f"ch_set_cap:{cid}"),
-                InlineKeyboardButton("🏮 Button", callback_data=f"ch_set_btn:{cid}"),
+                InlineKeyboardButton("✏️ Caption", callback_data=f"ch_menu_cap:{cid}"),
+                InlineKeyboardButton("🏮 Button", callback_data=f"ch_menu_btn:{cid}"),
             ],
             [
                 InlineKeyboardButton("📝 Words", callback_data=f"ch_words:{cid}"),
-                InlineKeyboardButton("🎉 Stickers", callback_data=f"ch_set_stk:{cid}"),
+                InlineKeyboardButton("🎉 Stickers", callback_data=f"ch_menu_stk:{cid}"),
             ],
             [
-                InlineKeyboardButton("✨ Prefix", callback_data=f"ch_set_pre:{cid}"),
-                InlineKeyboardButton("✨ Suffix", callback_data=f"ch_set_suf:{cid}"),
+                InlineKeyboardButton("✨ Prefix", callback_data=f"ch_menu_pre:{cid}"),
+                InlineKeyboardButton("✨ Suffix", callback_data=f"ch_menu_suf:{cid}"),
             ],
             [
                 InlineKeyboardButton("❌ Remove ❌", callback_data=f"ch_remove:{cid}"),
-                InlineKeyboardButton("⬅️ Back", callback_data="panel_channels"),
+                InlineKeyboardButton("⬅️ Back ➡️", callback_data="panel_channels"),
             ],
         ]
     )
@@ -132,39 +158,20 @@ async def start_cmd(client: Client, message: Message):
         await db.add_user(user.id)
         await send_log(client, user)
 
-    text = Txt.START_TXT.format(mention=user.mention)
-    markup = _start_markup()
-
-    if Config.START_PIC:
-        try:
-            await message.reply_photo(
-                photo=Config.START_PIC,
-                caption=text,
-                parse_mode=ParseMode.HTML,
-                reply_markup=markup,
-            )
-            return
-        except Exception:
-            pass
-
-    await message.reply_text(
-        text=text,
-        parse_mode=ParseMode.HTML,
-        disable_web_page_preview=True,
-        reply_markup=markup,
+    await _send_panel(
+        message,
+        Txt.START_TXT.format(mention=user.mention),
+        _start_markup(),
     )
 
 
 @Client.on_message(filters.private & filters.command("help"))
 async def help_cmd(client: Client, message: Message):
     USER_STATES.pop(message.from_user.id, None)
-    await message.reply_text(
+    await _send_panel(
+        message,
         Txt.HELP_TXT,
-        parse_mode=ParseMode.HTML,
-        disable_web_page_preview=True,
-        reply_markup=InlineKeyboardMarkup(
-            [[InlineKeyboardButton("♻️ Connections ♻️", callback_data="panel_channels")]]
-        ),
+        InlineKeyboardMarkup([[InlineKeyboardButton("♻️ Connections ♻️", callback_data="panel_channels")]]),
     )
 
 
@@ -174,25 +181,7 @@ async def channels_cmd(client: Client, message: Message):
     USER_STATES.pop(uid, None)
     channels = await db.get_user_channels(uid, _is_global_admin(uid))
     text, markup = _channels_panel_content(channels)
-
-    if Config.START_PIC:
-        try:
-            await message.reply_photo(
-                photo=Config.START_PIC,
-                caption=text,
-                parse_mode=ParseMode.HTML,
-                reply_markup=markup,
-            )
-            return
-        except Exception:
-            pass
-
-    await message.reply_text(
-        text=text,
-        parse_mode=ParseMode.HTML,
-        disable_web_page_preview=True,
-        reply_markup=markup,
-    )
+    await _send_panel(message, text, markup)
 
 
 @Client.on_callback_query()
@@ -214,7 +203,7 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await _edit_or_send(
             query.message,
             Txt.HELP_TXT,
-            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="panel_home")]]),
+            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK ⬅️", callback_data="panel_home")]]),
         )
         return
 
@@ -232,7 +221,7 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
             "<b>➕ Connect New Channel</b>\n\n"
             "1. Pehle mujhe apne channel me <b>Admin</b> banayein (<i>Edit Messages</i> permission ke saath).\n"
             "2. Ab us channel se koi bhi ek post yahan <b>Forward</b> karein (ya Channel ID <code>-100...</code> bhejein).",
-            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="panel_channels")]]),
+            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK ⬅️", callback_data="panel_channels")]]),
         )
         return
 
@@ -289,87 +278,100 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await _edit_or_send(query.message, text, markup)
         return
 
-    if action == "ch_set_cap":
-        USER_STATES[uid] = {"action": "set_caption", "channel_id": cid}
+    # --- Caption Sub-Panel ---
+    if action == "ch_menu_cap":
+        USER_STATES.pop(uid, None)
         cap_val = ch.get("caption")
-        curr_cap = html.escape(cap_val) if cap_val else "None"
+        rows = [[InlineKeyboardButton("➕ Edit Caption ➕" if cap_val else "➕ Add Caption ➕", callback_data=f"ch_set_cap:{cid}")]]
+        if cap_val:
+            rows.append([InlineKeyboardButton("🗑️ Remove Caption", callback_data=f"ch_clr_cap:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        status = f"<code>{html.escape(cap_val)}</code>" if cap_val else "<i>You didn't added any caption.</i>"
         await _edit_or_send(
             query.message,
-            "<b>✏️ Set Custom Caption</b>\n\n"
-            f"<b>Current Caption:</b>\n<code>{curr_cap}</code>\n\n"
-            "Naya caption message bhejein (HTML formatting & placeholders jaise <code>{file_name}</code>, <code>{clean_name}</code>, <code>{file_size}</code>, <code>{duration}</code>, <code>{quality}</code>, <code>{language}</code>, <code>{caption}</code> use kar sakte hain).",
-            InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton("🗑️ Reset Caption", callback_data=f"ch_clr_cap:{cid}")],
-                    [InlineKeyboardButton("⬅️ Back", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
+            f"<b><u>Custom Caption</u></b>\n\n{status}",
+            InlineKeyboardMarkup(rows),
+        )
+        return
+
+    if action == "ch_set_cap":
+        USER_STATES[uid] = {"action": "set_caption", "channel_id": cid}
+        await _edit_or_send(
+            query.message,
+            "<b>✏️ Send Your Custom Caption</b>\n\n"
+            "<b>Placeholders:</b>\n"
+            "<code>{file_name}</code>, <code>{clean_name}</code>, <code>{file_size}</code>, "
+            "<code>{duration}</code>, <code>{quality}</code>, <code>{language}</code>, <code>{year}</code>, <code>{caption}</code>",
+            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data=f"ch_menu_cap:{cid}")]]),
         )
         return
 
     if action == "ch_clr_cap":
         USER_STATES.pop(uid, None)
         await db.update_channel(cid, {"caption": None})
-        await query.answer("Caption reset ho gaya!", show_alert=True)
+        await query.answer("Caption removed!", show_alert=True)
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
         await _edit_or_send(query.message, text, markup)
         return
 
-    if action == "ch_set_btn":
-        USER_STATES[uid] = {"action": "set_buttons", "channel_id": cid}
+    # --- Button Sub-Panel ---
+    if action == "ch_menu_btn":
+        USER_STATES.pop(uid, None)
         existing_rows = ch.get("buttons") or []
-        btn_preview = "None"
+        rows = [[InlineKeyboardButton("➕ Edit Button ➕" if existing_rows else "➕ Add Button ➕", callback_data=f"ch_set_btn:{cid}")]]
         if existing_rows:
-            btn_preview = "\n".join(
-                " | ".join(f"{b['text']} - {b['url']}" for b in row) for row in existing_rows
-            )
+            rows.append([InlineKeyboardButton("🗑️ Remove Button", callback_data=f"ch_clr_btn:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        if existing_rows:
+            btn_preview = "\n".join(" | ".join(f"{b['text']} - {b['url']}" for b in r) for r in existing_rows)
+            status = f"<code>{html.escape(btn_preview)}</code>"
+        else:
+            status = "<i>You didn't added any button.</i>"
         await _edit_or_send(
             query.message,
-            "<b>🏮 Set Inline URL Buttons</b>\n\n"
-            f"<b>Current Buttons:</b>\n<code>{html.escape(btn_preview)}</code>\n\n"
+            f"<b><u>Custom Button</u></b>\n\n{status}",
+            InlineKeyboardMarkup(rows),
+        )
+        return
+
+    if action == "ch_set_btn":
+        USER_STATES[uid] = {"action": "set_buttons", "channel_id": cid}
+        await _edit_or_send(
+            query.message,
+            "<b>🏮 Send Inline URL Buttons</b>\n\n"
             "<b>Format:</b>\n"
             "<code>Join Channel - https://t.me/yourchannel</code>\n\n"
             "Same line me 2 buttons ke liye <code>|</code> lagayein:\n"
-            "<code>Channel - https://t.me/ch1 | Backup - https://t.me/ch2</code>\n"
-            "New row ke liye next line me likhein.",
-            InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton("🗑️ Clear Buttons", callback_data=f"ch_clr_btn:{cid}")],
-                    [InlineKeyboardButton("⬅️ Back", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
+            "<code>Main - https://t.me/ch1 | Backup - https://t.me/ch2</code>",
+            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data=f"ch_menu_btn:{cid}")]]),
         )
         return
 
     if action == "ch_clr_btn":
         USER_STATES.pop(uid, None)
         await db.update_channel(cid, {"buttons": []})
-        await query.answer("Buttons clear ho gaye!", show_alert=True)
+        await query.answer("Buttons removed!", show_alert=True)
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
         await _edit_or_send(query.message, text, markup)
         return
 
+    # --- Words Sub-Panel ---
     if action == "ch_words":
         USER_STATES.pop(uid, None)
         rem = ch.get("remove_words") or []
         rep = ch.get("replace_words") or {}
-        summary = f"\n\n<b>Active Filters:</b> Remove ({len(rem)}) | Replace ({len(rep)})"
-        await _edit_or_send(
-            query.message,
-            Txt.WORDS_TXT + summary,
-            InlineKeyboardMarkup(
-                [
-                    [
-                        InlineKeyboardButton("🧹 Remove Text", callback_data=f"ch_rem_word:{cid}"),
-                        InlineKeyboardButton("🔁 Replace Text", callback_data=f"ch_rep_word:{cid}"),
-                    ],
-                    [InlineKeyboardButton("🗑️ Clear All Word Filters", callback_data=f"ch_clr_words:{cid}")],
-                    [InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
-        )
+        rows = [
+            [
+                InlineKeyboardButton("🧹 Remove Text", callback_data=f"ch_rem_word:{cid}"),
+                InlineKeyboardButton("🔁 Replace Text", callback_data=f"ch_rep_word:{cid}"),
+            ]
+        ]
+        if rem or rep:
+            rows.append([InlineKeyboardButton("🗑️ Clear All Word Filters", callback_data=f"ch_clr_words:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        await _edit_or_send(query.message, Txt.WORDS_TXT, InlineKeyboardMarkup(rows))
         return
 
     if action == "ch_rem_word":
@@ -379,9 +381,9 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await _edit_or_send(
             query.message,
             "<b>🧹 Remove Text</b>\n\n"
-            f"<b>Current Removed Words:</b> <code>{html.escape(rem_str)}</code>\n\n"
-            "Wo words, @usernames, ya links bhejein jinhe file name / caption se hatana hai (ek se zyada ke liye new line ya comma use karein):",
-            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data=f"ch_words:{cid}")]]),
+            f"<b>Current:</b> <code>{html.escape(rem_str)}</code>\n\n"
+            "Wo words, @usernames, ya links bhejein jinhe caption/file name se hatana hai (comma ya new line se alag karein):",
+            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_words:{cid}")]]),
         )
         return
 
@@ -392,83 +394,44 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await _edit_or_send(
             query.message,
             "<b>🔁 Replace Text</b>\n\n"
-            f"<b>Current Replacements:</b>\n<code>{html.escape(rep_str)}</code>\n\n"
-            "Replace karne ke liye format bhejein (har line me ek):\n"
+            f"<b>Current:</b>\n<code>{html.escape(rep_str)}</code>\n\n"
+            "Format bhejein (har line me ek):\n"
             "<code>purana_word | naya_word</code>",
-            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data=f"ch_words:{cid}")]]),
+            InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_words:{cid}")]]),
         )
         return
 
     if action == "ch_clr_words":
         USER_STATES.pop(uid, None)
         await db.update_channel(cid, {"remove_words": [], "replace_words": {}})
-        await query.answer("Word filters clear ho gaye!", show_alert=True)
+        await query.answer("Word filters cleared!", show_alert=True)
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
         await _edit_or_send(query.message, text, markup)
         return
 
-    if action == "ch_set_pre":
-        USER_STATES[uid] = {"action": "set_prefix", "channel_id": cid}
-        curr = ch.get("prefix") or "None"
+    # --- Stickers Sub-Panel ---
+    if action == "ch_menu_stk":
+        USER_STATES.pop(uid, None)
+        stk = ch.get("sticker_id")
+        rows = [[InlineKeyboardButton("➕ Change Sticker ➕" if stk else "➕ Add Stickers ➕", callback_data=f"ch_set_stk:{cid}")]]
+        if stk:
+            rows.append([InlineKeyboardButton("🗑️ Remove Sticker", callback_data=f"ch_clr_stk:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        status = "<i>Sticker Added ✅</i>" if stk else "<i>You didn't added any sticker.</i>"
         await _edit_or_send(
             query.message,
-            f"<b>✨ Set Caption Prefix</b>\n\n<b>Current:</b> <code>{html.escape(curr)}</code>\n\nPrefix text bhejein (ye har caption ke upar add hoga):",
-            InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton("🗑️ Clear Prefix", callback_data=f"ch_clr_pre:{cid}")],
-                    [InlineKeyboardButton("⬅️ Back", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
+            f"<b><u>Custom Stickers</u></b>\n\nCustom File Stickers\n\n{status}",
+            InlineKeyboardMarkup(rows),
         )
-        return
-
-    if action == "ch_clr_pre":
-        USER_STATES.pop(uid, None)
-        await db.update_channel(cid, {"prefix": ""})
-        await query.answer("Prefix removed!", show_alert=True)
-        ch = await db.get_channel(cid)
-        text, markup = _channel_detail_content(ch)
-        await _edit_or_send(query.message, text, markup)
-        return
-
-    if action == "ch_set_suf":
-        USER_STATES[uid] = {"action": "set_suffix", "channel_id": cid}
-        curr = ch.get("suffix") or "None"
-        await _edit_or_send(
-            query.message,
-            f"<b>✨ Set Caption Suffix</b>\n\n<b>Current:</b> <code>{html.escape(curr)}</code>\n\nSuffix text bhejein (ye har caption ke niche add hoga):",
-            InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton("🗑️ Clear Suffix", callback_data=f"ch_clr_suf:{cid}")],
-                    [InlineKeyboardButton("⬅️ Back", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
-        )
-        return
-
-    if action == "ch_clr_suf":
-        USER_STATES.pop(uid, None)
-        await db.update_channel(cid, {"suffix": ""})
-        await query.answer("Suffix removed!", show_alert=True)
-        ch = await db.get_channel(cid)
-        text, markup = _channel_detail_content(ch)
-        await _edit_or_send(query.message, text, markup)
         return
 
     if action == "ch_set_stk":
         USER_STATES[uid] = {"action": "set_sticker", "channel_id": cid}
-        curr = "Enabled ✅" if ch.get("sticker_id") else "Disabled ❌"
         await _edit_or_send(
             query.message,
-            f"<b>🎉 Auto Sticker</b>\n\n<b>Status:</b> {curr}\n\n"
-            "Koi bhi sticker bhejein—jab bhi channel me nayi file aayegi, caption edit karne ke baad bot ye sticker send karega.",
-            InlineKeyboardMarkup(
-                [
-                    [InlineKeyboardButton("🗑️ Remove Sticker", callback_data=f"ch_clr_stk:{cid}")],
-                    [InlineKeyboardButton("⬅️ Back", callback_data=f"ch_open:{cid}")],
-                ]
-            ),
+            "<b>🎉 Send Any Telegram Sticker</b>\n\nChannel me har post ke baad bot ye sticker send karega.",
+            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data=f"ch_menu_stk:{cid}")]]),
         )
         return
 
@@ -481,6 +444,75 @@ async def panel_callbacks(client: Client, query: CallbackQuery):
         await _edit_or_send(query.message, text, markup)
         return
 
+    # --- Prefix Sub-Panel ---
+    if action == "ch_menu_pre":
+        USER_STATES.pop(uid, None)
+        pre = ch.get("prefix") or ""
+        rows = [[InlineKeyboardButton("➕ Edit Prefix ➕" if pre else "➕ Add Prefix ➕", callback_data=f"ch_set_pre:{cid}")]]
+        if pre:
+            rows.append([InlineKeyboardButton("🗑️ Remove Prefix", callback_data=f"ch_clr_pre:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        status = f"<code>{html.escape(pre)}</code>" if pre else "<i>You didn't added any prefix.</i>"
+        await _edit_or_send(
+            query.message,
+            f"<b><u>Custom Prefix</u></b>\n\nPrefix Means First Add Prefix FileName\n\n{status}",
+            InlineKeyboardMarkup(rows),
+        )
+        return
+
+    if action == "ch_set_pre":
+        USER_STATES[uid] = {"action": "set_prefix", "channel_id": cid}
+        await _edit_or_send(
+            query.message,
+            "<b>✨ Send Prefix Text</b>\n\nExample: <code>@MyChannel</code>",
+            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data=f"ch_menu_pre:{cid}")]]),
+        )
+        return
+
+    if action == "ch_clr_pre":
+        USER_STATES.pop(uid, None)
+        await db.update_channel(cid, {"prefix": ""})
+        await query.answer("Prefix removed!", show_alert=True)
+        ch = await db.get_channel(cid)
+        text, markup = _channel_detail_content(ch)
+        await _edit_or_send(query.message, text, markup)
+        return
+
+    # --- Suffix Sub-Panel ---
+    if action == "ch_menu_suf":
+        USER_STATES.pop(uid, None)
+        suf = ch.get("suffix") or ""
+        rows = [[InlineKeyboardButton("➕ Edit Suffix ➕" if suf else "➕ Add Suffix ➕", callback_data=f"ch_set_suf:{cid}")]]
+        if suf:
+            rows.append([InlineKeyboardButton("🗑️ Remove Suffix", callback_data=f"ch_clr_suf:{cid}")])
+        rows.append([InlineKeyboardButton("⬅️ BACK ⬅️", callback_data=f"ch_open:{cid}")])
+        status = f"<code>{html.escape(suf)}</code>" if suf else "<i>You didn't added any suffix.</i>"
+        await _edit_or_send(
+            query.message,
+            f"<b><u>Custom Suffix</u></b>\n\nSuffix Means Add Suffix After FileName\n\n{status}",
+            InlineKeyboardMarkup(rows),
+        )
+        return
+
+    if action == "ch_set_suf":
+        USER_STATES[uid] = {"action": "set_suffix", "channel_id": cid}
+        await _edit_or_send(
+            query.message,
+            "<b>✨ Send Suffix Text</b>\n\nExample: <code>[Dual Audio]</code>",
+            InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data=f"ch_menu_suf:{cid}")]]),
+        )
+        return
+
+    if action == "ch_clr_suf":
+        USER_STATES.pop(uid, None)
+        await db.update_channel(cid, {"suffix": ""})
+        await query.answer("Suffix removed!", show_alert=True)
+        ch = await db.get_channel(cid)
+        text, markup = _channel_detail_content(ch)
+        await _edit_or_send(query.message, text, markup)
+        return
+
+    # --- Remove Channel ---
     if action == "ch_remove":
         title = html.escape(ch.get("title") or str(cid))
         await _edit_or_send(
@@ -563,12 +595,7 @@ async def state_input_handler(client: Client, message: Message):
             target_chat.username or "Private",
         )
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Channel Connected Successfully!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Channel Connected!</b>\n\n{text}", markup)
         return
 
     ch = await db.get_channel(cid)
@@ -583,12 +610,7 @@ async def state_input_handler(client: Client, message: Message):
         await db.update_channel(cid, {"caption": message.text.html})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Caption Saved!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Caption Saved!</b>\n\n{text}", markup)
         return
 
     if action == "set_buttons":
@@ -604,12 +626,7 @@ async def state_input_handler(client: Client, message: Message):
         await db.update_channel(cid, {"buttons": parsed})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Buttons Saved!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Buttons Saved!</b>\n\n{text}", markup)
         return
 
     if action == "add_remove_words":
@@ -627,12 +644,7 @@ async def state_input_handler(client: Client, message: Message):
         await db.update_channel(cid, {"remove_words": merged})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Remove Words Updated ({len(merged)} active)!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Remove Words Updated ({len(merged)} active)!</b>\n\n{text}", markup)
         return
 
     if action == "add_replace_words":
@@ -652,42 +664,27 @@ async def state_input_handler(client: Client, message: Message):
         await db.update_channel(cid, {"replace_words": rep})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Replace Words Updated!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Replace Words Updated!</b>\n\n{text}", markup)
         return
 
     if action == "set_prefix":
         if not message.text:
             return await message.reply_text("❌ Prefix text bhejein.")
         USER_STATES.pop(uid, None)
-        await db.update_channel(cid, {"prefix": message.text.html})
+        await db.update_channel(cid, {"prefix": message.text.strip()})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Prefix Saved!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Prefix Saved!</b>\n\n{text}", markup)
         return
 
     if action == "set_suffix":
         if not message.text:
             return await message.reply_text("❌ Suffix text bhejein.")
         USER_STATES.pop(uid, None)
-        await db.update_channel(cid, {"suffix": message.text.html})
+        await db.update_channel(cid, {"suffix": message.text.strip()})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Suffix Saved!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Suffix Saved!</b>\n\n{text}", markup)
         return
 
     if action == "set_sticker":
@@ -697,10 +694,5 @@ async def state_input_handler(client: Client, message: Message):
         await db.update_channel(cid, {"sticker_id": message.sticker.file_id})
         ch = await db.get_channel(cid)
         text, markup = _channel_detail_content(ch)
-        await message.reply_text(
-            f"✅ <b>Auto Sticker Saved!</b>\n\n{text}",
-            parse_mode=ParseMode.HTML,
-            disable_web_page_preview=True,
-            reply_markup=markup,
-        )
+        await _send_panel(message, f"✅ <b>Auto Sticker Saved!</b>\n\n{text}", markup)
         return

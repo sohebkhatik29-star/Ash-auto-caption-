@@ -147,6 +147,14 @@ def build_url_markup(buttons_data: list):
     return InlineKeyboardMarkup(keyboard) if keyboard else None
 
 
+def _decorate_name(name: str, prefix: str, suffix: str) -> str:
+    if not name:
+        return ""
+    pre = f"{prefix.strip()} " if prefix and prefix.strip() else ""
+    suf = f" {suffix.strip()}" if suffix and suffix.strip() else ""
+    return f"{pre}{name}{suf}".strip()
+
+
 def render_channel_caption(channel_cfg: dict, meta: dict) -> str:
     remove_words = channel_cfg.get("remove_words") or []
     replace_words = channel_cfg.get("replace_words") or {}
@@ -160,12 +168,15 @@ def render_channel_caption(channel_cfg: dict, meta: dict) -> str:
     filtered_name = apply_word_filters(meta["file_name"], remove_words, replace_words)
     filtered_clean = apply_word_filters(meta["clean_name"], remove_words, replace_words)
 
+    decorated_name = _decorate_name(filtered_name, prefix, suffix)
+    decorated_clean = _decorate_name(filtered_clean, prefix, suffix)
+
     if template:
         rendered = template
         replacements = {
-            "{file_name}": html.escape(filtered_name),
-            "{filename}": html.escape(filtered_name),
-            "{clean_name}": html.escape(filtered_clean),
+            "{file_name}": html.escape(decorated_name),
+            "{filename}": html.escape(decorated_name),
+            "{clean_name}": html.escape(decorated_clean),
             "{file_size}": html.escape(meta["file_size"]),
             "{filesize}": html.escape(meta["file_size"]),
             "{duration}": html.escape(meta["duration"]),
@@ -181,7 +192,7 @@ def render_channel_caption(channel_cfg: dict, meta: dict) -> str:
             rendered = rendered.replace(key, val)
         body = rendered.strip()
     elif media_details_on:
-        parts = [f"<b>📁 {html.escape(filtered_name)}</b>"]
+        parts = [f"<b>📁 {html.escape(decorated_name)}</b>"]
         info_bits = [f"📦 <b>Size:</b> {html.escape(meta['file_size'])}"]
         if meta["duration"] != "00:00":
             info_bits.append(f"⏱ <b>Duration:</b> {html.escape(meta['duration'])}")
@@ -198,16 +209,7 @@ def render_channel_caption(channel_cfg: dict, meta: dict) -> str:
         escaped_orig = html.escape(filtered_orig)
         body = f"{escaped_orig}\n\n{body}".strip() if body else escaped_orig
 
-    final_parts = []
-    if prefix:
-        final_parts.append(prefix.strip())
-    if body:
-        final_parts.append(body)
-    if suffix:
-        final_parts.append(suffix.strip())
-
-    final_caption = "\n\n".join(final_parts).strip()
-    return final_caption[:1024]
+    return body.strip()[:1024]
 
 
 async def send_log(bot, user):
