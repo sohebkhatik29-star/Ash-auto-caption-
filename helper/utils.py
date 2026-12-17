@@ -1,84 +1,67 @@
-import math, time
+import math
+import os
+import re
 from datetime import datetime
 from pytz import timezone
-from config import Config, Txt 
-from pyrogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from config import Config
+
+QUALITY_RE = re.compile(r"\b(2160p|1440p|1080p|720p|540p|480p|360p|240p|4K)\b", re.IGNORECASE)
 
 
-async def progress_for_pyrogram(current, total, ud_type, message, start):
-    now = time.time()
-    diff = now - start
-    if round(diff % 5.00) == 0 or current == total:        
-        percentage = current * 100 / total
-        speed = current / diff
-        elapsed_time = round(diff) * 1000
-        time_to_completion = round((total - current) / speed) * 1000
-        estimated_total_time = elapsed_time + time_to_completion
-
-        elapsed_time = TimeFormatter(milliseconds=elapsed_time)
-        estimated_total_time = TimeFormatter(milliseconds=estimated_total_time)
-
-        progress = "{0}{1}".format(
-            ''.join(["⬢" for i in range(math.floor(percentage / 5))]),
-            ''.join(["⬡" for i in range(20 - math.floor(percentage / 5))])
-        )            
-        tmp = progress + Txt.PROGRESS_BAR.format( 
-            round(percentage, 2),
-            humanbytes(current),
-            humanbytes(total),
-            humanbytes(speed),            
-            estimated_total_time if estimated_total_time != '' else "0 s"
-        )
-        try:
-            await message.edit(
-                text=f"{ud_type}\n\n{tmp}",               
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("✖️ 𝙲𝙰𝙽𝙲𝙴𝙻 ✖️", callback_data="close")]])                                               
-            )
-        except:
-            pass
-
-def humanbytes(size):    
+def humanbytes(size: int) -> str:
     if not size:
-        return ""
-    power = 2**10
+        return "0 B"
+    power = 1024
     n = 0
-    Dic_powerN = {0: ' ', 1: 'K', 2: 'M', 3: 'G', 4: 'T'}
-    while size > power:
-        size /= power
+    units = {0: "B", 1: "KB", 2: "MB", 3: "GB", 4: "TB"}
+    val = float(size)
+    while val >= power and n < 4:
+        val /= power
         n += 1
-    return str(round(size, 2)) + " " + Dic_powerN[n] + 'ʙ'
+    return f"{round(val, 2)} {units[n]}"
 
 
-def TimeFormatter(milliseconds: int) -> str:
-    seconds, milliseconds = divmod(int(milliseconds), 1000)
-    minutes, seconds = divmod(seconds, 60)
-    hours, minutes = divmod(minutes, 60)
-    days, hours = divmod(hours, 24)
-    tmp = ((str(days) + "ᴅ, ") if days else "") + \
-        ((str(hours) + "ʜ, ") if hours else "") + \
-        ((str(minutes) + "ᴍ, ") if minutes else "") + \
-        ((str(seconds) + "ꜱ, ") if seconds else "") + \
-        ((str(milliseconds) + "ᴍꜱ, ") if milliseconds else "")
-    return tmp[:-2] 
-
-def convert(seconds):
-    seconds = seconds % (24 * 3600)
+def convert(seconds: int) -> str:
+    if not seconds or seconds <= 0:
+        return "00:00"
+    seconds = int(seconds) % (24 * 3600)
     hour = seconds // 3600
     seconds %= 3600
     minutes = seconds // 60
-    seconds %= 60      
-    return "%d:%02d:%02d" % (hour, minutes, seconds)
+    seconds %= 60
+    if hour > 0:
+        return f"{hour:02d}:{minutes:02d}:{seconds:02d}"
+    return f"{minutes:02d}:{seconds:02d}"
 
-async def send_log(b, u):
-    if Config.LOG_CHANNEL is not None:
+
+def clean_filename(filename: str) -> str:
+    if not filename:
+        return ""
+    stem, ext = os.path.splitext(filename)
+    cleaned = re.sub(r"[._]+", " ", stem).strip()
+    return f"{cleaned}{ext}" if ext else cleaned
+
+
+def extract_quality(text: str) -> str:
+    if not text:
+        return ""
+    match = QUALITY_RE.search(text)
+    return match.group(1) if match else ""
+
+
+async def send_log(bot, user):
+    if not Config.LOG_CHANNEL:
+        return
+    try:
         curr = datetime.now(timezone("Asia/Kolkata"))
-        date = curr.strftime('%d %B, %Y')
-        time = curr.strftime('%I:%M:%S %p')
-        await b.send_message(
+        date = curr.strftime("%d %B, %Y")
+        time_str = curr.strftime("%I:%M:%S %p")
+        await bot.send_message(
             Config.LOG_CHANNEL,
-            f"**--Nᴇᴡ Uꜱᴇʀ Sᴛᴀʀᴛᴇᴅ Tʜᴇ Bᴏᴛ--**\n\nUꜱᴇʀ: {u.mention}\nIᴅ: `{u.id}`\nUɴ: @{u.username}\n\nDᴀᴛᴇ: {date}\nTɪᴍᴇ: {time}\n\nBy: {b.mention}"
+            f"<b>#NewUser</b>\n\n"
+            f"<b>User:</b> {user.mention}\n"
+            f"<b>ID:</b> <code>{user.id}</code>\n"
+            f"<b>Date:</b> {date} | {time_str}",
         )
-        
-
-
-
+    except Exception:
+        pass

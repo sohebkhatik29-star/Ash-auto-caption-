@@ -1,84 +1,26 @@
-## Auto Rename Bot With Metadata Rename
+# Ash Auto Caption Bot
 
+Lightweight Telegram **Channel Auto-Caption Bot** built with Pyrogram 2.0 & MongoDB.
+Add the bot as an **Admin** (with *Edit Messages* permission) in any Telegram channel, set your caption once via `/set_caption`, and every media/file posted in that channel will automatically have its caption edited in-place.
 
-##  Configurations
+## Features
+- Instant in-place caption editing for Documents, Videos, Audio, Photos, and Animations in channels
+- Global caption (`/set_caption`) + optional per-channel override (`/set_ch_caption`)
+- Supports HTML formatting & replying to any formatted message
+- Dynamic placeholders: `{file_name}`, `{clean_name}`, `{file_size}`, `{duration}`, `{quality}`, `{caption}`, `{channel_name}`
+- FloodWait & Telegram 1024-char limit safe
 
-- `BOT_TOKEN` - Get the bot token from [@BotFather](https://t.me/BotFather).
-- `API_ID` - Obtain from [my.telegram.org](https://my.telegram.org).
-- `API_HASH` - Obtain from [my.telegram.org](https://my.telegram.org).
-- `ADMIN` - Bot controllers' IDs, use space to split multiple IDs.
-- `LOG_CHANNEL` - Bot log sending channel. **Note:** ID must start with `-100`.
-- `DB_URL` - MongoDB URL from [MongoDB Atlas](https://cloud.mongodb.com).
-- `DB_NAME` - Your MongoDB database name. **Optional**.
-- `FORCE_SUB_CHANNELS` - Your force subscription channel usernames without `@`. **Optional**. Use format `1CHANNEL,2CHANNEL`.
-- `START_PIC` - Start message photo. **Optional**.
-- `WEBHOOK` - Set to `True` if your server requires web services, otherwise set to `False`. **Optional**.
+## Required Environment Variables
+- `API_ID` — From [my.telegram.org](https://my.telegram.org)
+- `API_HASH` — From [my.telegram.org](https://my.telegram.org)
+- `BOT_TOKEN` — From [@BotFather](https://t.me/BotFather)
+- `DB_URL` — MongoDB Atlas URI
+- `ADMIN` — Your Telegram User ID (space-separated if multiple)
 
-## Deploy to Koyeb
-
-<a target="_blank" href="https://app.koyeb.com/deploy?type=git&repository=github.com/AshutoshGoswami24/Auto-Rename-Bot&branch=main&name=ashu-rename-bot">
-  <img src="https://www.koyeb.com/static/images/deploy/button.svg" alt="Deploy to Koyeb" style="width:170px;">
-</a>
-
-## Deploy to Heroku
-
-<a href="https://heroku.com/deploy?template=https://github.com/AshutoshGoswami24/Auto-Rename-Bot">
-  <img src="https://www.herokucdn.com/deploy/button.svg" alt="Deploy to Heroku" style="width:170px;">
-</a>
-
-## Deploy to Cloud Shell Editor
-
-<a target="_blank" href="https://shell.cloud.google.com/cloudshell/open?cloudshell_git_repo=https://github.com/AshutoshGoswami24/Auto-Rename-Bot&tutorial=Ashu/g-cloud.md">
-  <img src="https://raw.githubusercontent.com/AshutoshGoswami24/text-leech-bot/main/.github/img/x.svg" alt="Deploy to Cloud Shell Editor" style="width:170px;">
-</a>
-
-## 🥰 Features
-
-- Renames files very fast.
-- Permanent thumbnail support.
-- Force join for the user to use the bot.
-- Supports broadcasts.
-- Custom caption support.
-- Custom start-up picture.
-- Force subscription available.
-- Supports unlimited renaming at a time.
-- Deploy to Koyeb, Heroku, and Railway.
-- Automatically rename your files.
-- Set media type to upload file type.
-- METADATA add with rename.
-
-### 🚦 User Commands
-
-```
-start - Check if the bot is running.
-autorename - To auto rename your files.
-tutorial - SETUP AUTO RENAME FORMAT 
-setmedia - To set your media type preference.
-metadata - to set metadata
-viewthumb - To view current thumbnail.
-delthumb - To delete current thumbnail.
-set_caption - set a custom caption.
-see_caption - see your custom caption.
-del_caption - delete custom caption.
-restart - To restart the bot [FOR ADMINS USE ONLY]
-broadcast - Message Broadcast command [FOR ADMINS USE ONLY].
-status - Check bot status [FOR ADMINS USE ONLY].
-```
-
-## Connect with Me
-
-<p align="center">
-<a href="https://t.me/AshutoshGoswami24">
-  <img src="https://img.shields.io/badge/-Asʜᴜᴛᴏsʜ Gᴏsᴡᴀᴍɪ 𝟸𝟺 🇮🇳™-0077B5?style=flat&logo=Telegram&logoColor=white"/>
-</a>
-<a href="https://t.me/AshuSupport">
-  <img src="https://img.shields.io/badge/-Ashu Support-0077B5?style=flat&logo=Telegram&logoColor=white"/>
-</a>
-</p>
-
----
-
-Credits: 🎖️ [𝗔𝘀𝗵𝘂𝘁𝗼𝘀𝗵𝗚𝗼𝘀𝘄𝗮𝗺𝗶𝟮𝟰](https://github.com/AshutoshGoswami24) 🤖
-
-_Last Edited on: 08/21/2024, 10:12:42 AM_
-
+## Optional Environment Variables
+- `DB_NAME` — MongoDB database name (default: `AshAutoCaption`)
+- `LOG_CHANNEL` — Log channel ID (`-100...`)
+- `DEFAULT_CAPTION` — Fallback caption if none set via `/set_caption`
+- `START_PIC` — Photo URL for `/start`
+- `PORT` — Web server port (default: `8080`)
+- `WEBHOOK` — `True` or `False` (default: `True`)

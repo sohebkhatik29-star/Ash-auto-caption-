@@ -1,30 +1,29 @@
 import logging
-import logging.config
-import warnings
-from pyrogram import Client, idle
-from pyrogram import Client, __version__
-from pyrogram.raw.all import layer
-from config import Config
-from aiohttp import web
-from pytz import timezone
 from datetime import datetime
-import asyncio
-from plugins.web_support import web_server
-import pyromod
+from aiohttp import web
+from pyrogram import Client, __version__, idle
+from pyrogram.raw.all import layer
+from pytz import timezone
 
-logging.config.fileConfig("logging.conf")
-logging.getLogger().setLevel(logging.INFO)
-logging.getLogger("pyrogram").setLevel(logging.ERROR)
+from config import Config
+from route import web_server
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+)
+logging.getLogger("pyrogram").setLevel(logging.WARNING)
+logger = logging.getLogger(__name__)
 
 
 class Bot(Client):
     def __init__(self):
         super().__init__(
-            name="AshutoshGoswami24",
+            name="AshAutoCaptionBot",
             api_id=Config.API_ID,
             api_hash=Config.API_HASH,
             bot_token=Config.BOT_TOKEN,
-            workers=200,
+            workers=100,
             plugins={"root": "plugins"},
             sleep_threshold=15,
         )
@@ -34,55 +33,48 @@ class Bot(Client):
         me = await self.get_me()
         self.mention = me.mention
         self.username = me.username
-        app = web.AppRunner(await web_server())
-        await app.setup()
-        bind_address = "0.0.0.0"
-        await web.TCPSite(app, bind_address, Config.PORT).start()
-        logging.info(f"{me.first_name} ✅✅ BOT started successfully ✅✅")
 
-        for id in Config.ADMIN:
+        if Config.WEBHOOK:
+            app = web.AppRunner(await web_server())
+            await app.setup()
+            await web.TCPSite(app, "0.0.0.0", Config.PORT).start()
+            logger.info("Web server started on port %s", Config.PORT)
+
+        logger.info("%s (@%s) started successfully!", me.first_name, me.username)
+
+        for admin_id in Config.ADMIN:
             try:
-                await self.send_message(
-                    id, f"**__{me.first_name}  Iꜱ Sᴛᴀʀᴛᴇᴅ.....✨️__**"
-                )
-            except:
+                await self.send_message(admin_id, f"<b>{me.first_name} Started! ✅</b>")
+            except Exception:
                 pass
 
         if Config.LOG_CHANNEL:
             try:
                 curr = datetime.now(timezone("Asia/Kolkata"))
                 date = curr.strftime("%d %B, %Y")
-                time = curr.strftime("%I:%M:%S %p")
+                time_str = curr.strftime("%I:%M:%S %p")
                 await self.send_message(
                     Config.LOG_CHANNEL,
-                    f"**__{me.mention} Iꜱ Rᴇsᴛᴀʀᴛᴇᴅ !!**\n\n📅 Dᴀᴛᴇ : `{date}`\n⏰ Tɪᴍᴇ : `{time}`\n🌐 Tɪᴍᴇᴢᴏɴᴇ : `Asia/Kolkata`\n\🤖 Vᴇʀsɪᴏɴ : `v{__version__} (Layer {layer})`</b>",
+                    f"<b>{me.mention} Restarted!</b>\n\n"
+                    f"📅 Date: <code>{date}</code>\n"
+                    f"⏰ Time: <code>{time_str}</code>\n"
+                    f"🤖 Pyrogram: <code>v{__version__} (Layer {layer})</code>",
                 )
-            except:
-                print("Pʟᴇᴀꜱᴇ Mᴀᴋᴇ Tʜɪꜱ Iꜱ Aᴅᴍɪɴ Iɴ Yᴏᴜʀ Lᴏɢ Cʜᴀɴɴᴇʟ")
+            except Exception as err:
+                logger.warning("Could not send startup log to LOG_CHANNEL: %s", err)
 
     async def stop(self, *args):
         await super().stop()
-        logging.info("Bot Stopped 🙄")
+        logger.info("Bot stopped.")
 
 
-bot_instance = Bot()
-
-
-def main():
-    async def start_services():
-        if Config.STRING_SESSION:
-            await asyncio.gather(
-                app.start(),  # Start the Pyrogram Client
-                bot_instance.start(),  # Start the bot instance
-            )
-        else:
-            await asyncio.gather(bot_instance.start())
-
-    loop = asyncio.get_event_loop()
-    loop.run_until_complete(start_services())
-    loop.run_forever()
+async def main():
+    bot = Bot()
+    await bot.start()
+    await idle()
+    await bot.stop()
 
 
 if __name__ == "__main__":
-    warnings.filterwarnings("ignore", message="There is no current event loop")
-    main()
+    import asyncio
+    asyncio.run(main())
