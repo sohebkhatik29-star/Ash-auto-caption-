@@ -7,7 +7,6 @@ class Database:
         self._client = motor.motor_asyncio.AsyncIOMotorClient(uri)
         self.db = self._client[database_name]
         self.users = self.db.users
-        self.settings = self.db.settings
         self.channels = self.db.channels
 
     async def add_user(self, user_id: int):
@@ -26,41 +25,50 @@ class Database:
     async def delete_user(self, user_id: int):
         await self.users.delete_many({"_id": user_id})
 
-    # Global caption (applies to all channels without custom override)
-    async def set_global_caption(self, caption: str):
-        await self.settings.update_one(
-            {"_id": "global"},
-            {"$set": {"caption": caption}},
-            upsert=True,
-        )
+    async def connect_channel(self, channel_id: int, owner_id: int, title: str, username: str):
+        existing = await self.channels.find_one({"_id": channel_id})
+        if existing:
+            await self.channels.update_one(
+                {"_id": channel_id},
+                {"$set": {"owner_id": owner_id, "title": title, "username": username}},
+            )
+            return await self.channels.find_one({"_id": channel_id})
 
-    async def get_global_caption(self):
-        doc = await self.settings.find_one({"_id": "global"})
-        return doc.get("caption") if doc else None
+        doc = {
+            "_id": channel_id,
+            "owner_id": owner_id,
+            "title": title,
+            "username": username,
+            "auto_caption": True,
+            "caption_reversal": False,
+            "media_details": True,
+            "caption": None,
+            "buttons": [],
+            "remove_words": [],
+            "replace_words": {},
+            "prefix": "",
+            "suffix": "",
+            "sticker_id": None,
+        }
+        await self.channels.insert_one(doc)
+        return doc
 
-    async def delete_global_caption(self):
-        await self.settings.update_one(
-            {"_id": "global"},
-            {"$set": {"caption": None}},
-            upsert=True,
-        )
-
-    # Per-channel caption override
-    async def set_channel_caption(self, channel_id: int, caption: str, title: str = ""):
-        await self.channels.update_one(
-            {"_id": channel_id},
-            {"$set": {"caption": caption, "title": title, "enabled": True}},
-            upsert=True,
-        )
-
-    async def get_channel_config(self, channel_id: int):
+    async def get_channel(self, channel_id: int):
         return await self.channels.find_one({"_id": channel_id})
 
-    async def delete_channel_caption(self, channel_id: int):
-        await self.channels.delete_one({"_id": channel_id})
+    async def get_user_channels(self, owner_id: int, is_global_admin: bool = False):
+        if is_global_admin:
+            return await self.channels.find({}).to_list(length=100)
+        return await self.channels.find({"owner_id": owner_id}).to_list(length=100)
 
-    async def list_channels(self):
-        return await self.channels.find({}).to_list(length=100)
+    async def total_channels_count(self) -> int:
+        return await self.channels.count_documents({})
+
+    async def update_channel(self, channel_id: int, fields: dict):
+        await self.channels.update_one({"_id": channel_id}, {"$set": fields})
+
+    async def remove_channel(self, channel_id: int):
+        await self.channels.delete_one({"_id": channel_id})
 
 
 db = Database(Config.DB_URL, Config.DB_NAME)

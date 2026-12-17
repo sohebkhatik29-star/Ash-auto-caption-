@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime
 from aiohttp import web
@@ -76,5 +77,4 @@ async def main():
 
 
 if __name__ == "__main__":
-    import asyncio
     asyncio.run(main())

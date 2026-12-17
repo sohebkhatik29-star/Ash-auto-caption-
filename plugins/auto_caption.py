@@ -3,8 +3,8 @@ import logging
 from pyrogram import Client, filters
 from pyrogram.enums import ParseMode
 from pyrogram.errors import (
-    ChatAdminRequired,
     ChannelInvalid,
+    ChatAdminRequired,
     FloodWait,
     MessageIdInvalid,
     MessageNotModified,
@@ -12,9 +12,17 @@ from pyrogram.errors import (
 )
 from pyrogram.types import Message
 
-from config import Config
 from helper.database import db
-from helper.utils import clean_filename, convert, extract_quality, humanbytes
+from helper.utils import (
+    build_url_markup,
+    clean_filename,
+    convert,
+    extract_language,
+    extract_quality,
+    extract_year,
+    humanbytes,
+    render_channel_caption,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -50,38 +58,20 @@ def _extract_media_meta(message: Message) -> dict:
         mime_type = "image/jpeg"
 
     orig_caption = message.caption or ""
-    quality = extract_quality(f"{file_name} {orig_caption}")
+    combined = f"{file_name} {orig_caption}"
 
     return {
         "file_name": file_name,
         "clean_name": clean_filename(file_name),
         "file_size": humanbytes(file_size),
         "duration": convert(duration),
-        "quality": quality,
+        "quality": extract_quality(combined),
+        "language": extract_language(combined),
+        "year": extract_year(combined),
         "mime_type": mime_type,
         "original_caption": orig_caption,
         "channel_name": message.chat.title or "",
     }
-
-
-def _render_caption(template: str, meta: dict) -> str:
-    rendered = template
-    replacements = {
-        "{file_name}": meta["file_name"],
-        "{filename}": meta["file_name"],
-        "{clean_name}": meta["clean_name"],
-        "{file_size}": meta["file_size"],
-        "{filesize}": meta["file_size"],
-        "{duration}": meta["duration"],
-        "{quality}": meta["quality"],
-        "{mime_type}": meta["mime_type"],
-        "{caption}": meta["original_caption"],
-        "{original_caption}": meta["original_caption"],
-        "{channel_name}": meta["channel_name"],
-    }
-    for key, val in replacements.items():
-        rendered = rendered.replace(key, val)
-    return rendered[:1024]
 
 
 @Client.on_message(
@@ -96,37 +86,58 @@ def _render_caption(template: str, meta: dict) -> str:
 )
 async def auto_edit_channel_caption(client: Client, message: Message):
     channel_id = message.chat.id
-    channel_cfg = await db.get_channel_config(channel_id)
+    channel_cfg = await db.get_channel(channel_id)
 
-    if channel_cfg and channel_cfg.get("enabled") is False:
+    if not channel_cfg:
         return
-
-    template = None
-    if channel_cfg and channel_cfg.get("caption"):
-        template = channel_cfg["caption"]
-    else:
-        template = await db.get_global_caption() or Config.DEFAULT_CAPTION
-
-    if not template:
+    if not channel_cfg.get("auto_caption", True):
         return
 
     meta = _extract_media_meta(message)
-    new_caption = _render_caption(template, meta)
+    new_caption = render_channel_caption(channel_cfg, meta)
+    markup = build_url_markup(channel_cfg.get("buttons") or [])
+
+    if not new_caption and not markup:
+        return
 
     try:
-        await message.edit_caption(caption=new_caption, parse_mode=ParseMode.HTML)
+        await message.edit_caption(
+            caption=new_caption,
+            parse_mode=ParseMode.HTML,
+            reply_markup=markup,
+        )
     except FloodWait as e:
         await asyncio.sleep(e.value + 1)
         try:
-            await message.edit_caption(caption=new_caption, parse_mode=ParseMode.HTML)
+            await message.edit_caption(
+                caption=new_caption,
+                parse_mode=ParseMode.HTML,
+                reply_markup=markup,
+            )
         except Exception as retry_err:
             logger.warning("Retry edit_caption failed in %s: %s", channel_id, retry_err)
     except (MessageNotModified, ChatAdminRequired, ChannelInvalid, MessageIdInvalid):
         pass
     except RPCError as err:
-        # Fallback to plain text if template has invalid HTML tags
         logger.warning("HTML edit_caption failed (%s), retrying plain text", err)
         try:
-            await message.edit_caption(caption=new_caption, parse_mode=None)
+            await message.edit_caption(
+                caption=new_caption,
+                parse_mode=None,
+                reply_markup=markup,
+            )
         except Exception as plain_err:
             logger.warning("Plain edit_caption failed in %s: %s", channel_id, plain_err)
+
+    sticker_id = channel_cfg.get("sticker_id")
+    if sticker_id:
+        try:
+            await client.send_sticker(channel_id, sticker_id)
+        except FloodWait as e:
+            await asyncio.sleep(e.value + 1)
+            try:
+                await client.send_sticker(channel_id, sticker_id)
+            except Exception:
+                pass
+        except Exception:
+            pass

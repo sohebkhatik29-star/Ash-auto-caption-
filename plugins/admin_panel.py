@@ -27,13 +27,13 @@ async def ping_cmd(client: Client, message: Message):
 @Client.on_message(filters.private & filters.command(["stats", "status"]) & filters.user(Config.ADMIN))
 async def stats_cmd(client: Client, message: Message):
     total_users = await db.total_users_count()
-    channels = await db.list_channels()
+    total_channels = await db.total_channels_count()
     uptime = convert(int(time.time() - Config.BOT_UPTIME))
     await message.reply_text(
         f"<b>📊 Bot Status</b>\n\n"
         f"• <b>Uptime:</b> <code>{uptime}</code>\n"
-        f"• <b>Total PM Users:</b> <code>{total_users}</code>\n"
-        f"• <b>Custom Channels:</b> <code>{len(channels)}</code>",
+        f"• <b>Total Users:</b> <code>{total_users}</code>\n"
+        f"• <b>Connected Channels:</b> <code>{total_channels}</code>",
         parse_mode=ParseMode.HTML,
     )
 

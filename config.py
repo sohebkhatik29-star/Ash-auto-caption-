@@ -25,7 +25,8 @@ class Config(object):
 
     BOT_UPTIME = time.time()
     START_PIC = os.environ.get("START_PIC", "").strip()
-    DEFAULT_CAPTION = os.environ.get("DEFAULT_CAPTION", "").strip()
+    UPDATE_CHANNEL = os.environ.get("UPDATE_CHANNEL", "").strip()
+    SUPPORT_GROUP = os.environ.get("SUPPORT_GROUP", "").strip()
 
     ADMIN = [
         int(x)
@@ -39,37 +40,48 @@ class Config(object):
 
 
 class Txt(object):
-    START_TXT = """<b>Hello {mention} 👋</b>
+    START_TXT = """<b>HEY, {mention} 👋</b>
 
-Main ek <b>Channel Auto-Caption Bot</b> hoon.
-Mujhe apne channel me <b>Admin</b> banao (<i>Edit Messages</i> permission ke saath) aur main har nayi post/file ka caption automatically aapke set kiye hue caption se edit kar dunga!
+<b>I'M AN ADVANCED AUTO CAPTION BOT — SUPER EASY TO USE!</b>
 
-<b>Commands:</b>
-• /set_caption — Global caption set karne ke liye
-• /see_caption — Current caption dekhne ke liye
-• /del_caption — Caption hatane ke liye
-• /help — Placeholders aur channel-wise guide"""
+➤ <b>ADD ME TO YOUR CHANNEL</b>
+➤ <b>MAKE ME AN ADMIN THERE</b> <i>(Edit Messages)</i>
+➤ <b>THEN USE /channels IN MY PM TO CONNECT A CHANNEL</b>
 
-    HELP_TXT = """<b><u>📝 AUTO CAPTION SETUP GUIDE</u></b>
+<b>THAT'S IT! AUTOCAPTION WILL BE ENABLED FOR YOUR CHANNEL.</b>
 
-<b>1. Global Caption Set Karein:</b>
-• Command ke saath likhein:
-  <code>/set_caption &lt;b&gt;{file_name}&lt;/b&gt;\nSize: {file_size}</code>
-• Ya kisi formatted message par reply karke <code>/set_caption</code> bhejein.
+<blockquote><b>NOTE:</b> Make sure I'm an Admin in your chat <b>BEFORE</b> and <b>AFTER</b> connecting a channel.</blockquote>"""
 
-<b>2. Channel-Specific Caption (Optional):</b>
-• <code>/set_ch_caption -100xxxxxxxxxx Aapka Caption</code>
-• <code>/del_ch_caption -100xxxxxxxxxx</code>
-• <code>/channels</code> — Custom channels list dekhne ke liye
+    HELP_TXT = """<b><u>📖 AUTO CAPTION PLACEHOLDERS & GUIDE</u></b>
 
-<b>3. Available Placeholders:</b>
-• <code>{file_name}</code> — Original file name
-• <code>{clean_name}</code> — Underscore/dot ke bina clean naam
-• <code>{file_size}</code> — File size (MB/GB)
-• <code>{duration}</code> — Video/Audio duration
-• <code>{quality}</code> — Video quality (720p, 1080p, etc.)
-• <code>{caption}</code> — File ka purana caption (agar ho)
-• <code>{channel_name}</code> — Channel ka naam
+<b>Available Placeholders for Caption:</b>
+• <code>{file_name}</code> — Exact file name
+• <code>{clean_name}</code> — Clean name (without _ and .)
+• <code>{file_size}</code> — File size (MB / GB)
+• <code>{duration}</code> — Video / Audio duration
+• <code>{quality}</code> — Auto-detected quality (720p, 1080p, 4K)
+• <code>{language}</code> — Auto-detected audio/language
+• <code>{year}</code> — Auto-detected release year
+• <code>{caption}</code> — Original post caption
+• <code>{channel_name}</code> — Channel title
 
-<b>4. Channel Setup:</b>
-Bot ko channel me <b>Admin</b> banayein aur <b>Edit Messages</b> permission zaroor dein."""
+<b>Channel Features:</b>
+• <b>Auto Caption:</b> Channel me har file ka caption auto-edit karta hai
+• <b>Caption Reversal:</b> Original caption ko top par rakh kar custom caption jodta hai
+• <b>Media Details:</b> Auto file info block / metadata enable-disable karta hai
+• <b>Button:</b> Har post ke niche clickable Inline URL buttons lagata hai
+• <b>Words:</b> Unwanted words/links remove ya replace karta hai
+• <b>Prefix / Suffix:</b> Caption ke start aur end me fixed text lagata hai
+• <b>Stickers:</b> Har file ke baad optional sticker send karta hai"""
+
+    WORDS_TXT = """<b><u>📝 Text Settings Guide:</u></b>
+
+With these options, you can fully customize the message text. Here's what each button does:
+
+• <b>Remove Text:</b> Delete any word, @username, link, or line from the caption/file name.
+  <i>Example: Remove @OldChannel from captions.</i>
+
+• <b>Replace Text:</b> Change specific words or phrases in the message.
+  <i>Example: Replace Telegram with WhatsApp.</i>
+
+Use these features to clean, edit, or enhance captions automatically!"""
